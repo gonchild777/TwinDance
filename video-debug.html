@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>影片除錯測試</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        video {
+            width: 100%;
+            max-width: 640px;
+            height: auto;
+            border: 2px solid #007bff;
+            border-radius: 8px;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        .debug-info {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>影片除錯測試 - 0610.mp4</h1>
+        
+        <div id="status" class="status info">初始化中...</div>
+        
+        <div>
+            <button onclick="testVideoInfo()">測試影片資訊</button>
+            <button onclick="testVideoLoad()">測試影片載入</button>
+            <button onclick="testVideoPlay()">測試影片播放</button>
+        </div>
+        
+        <div id="debug-info" class="debug-info">
+            <strong>除錯資訊：</strong><br>
+            <div id="debug-content">等待測試...</div>
+        </div>
+        
+        <video id="testVideo" controls preload="metadata">
+            <source src="0610.mp4" type="video/mp4">
+            您的瀏覽器不支援影片播放。
+        </video>
+        
+        <div id="video-details" class="debug-info">
+            <strong>影片詳細資訊：</strong><br>
+            <div id="video-info">等待載入...</div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('testVideo');
+        const status = document.getElementById('status');
+        const debugContent = document.getElementById('debug-content');
+        const videoInfo = document.getElementById('video-info');
+
+        function updateStatus(message, type = 'info') {
+            status.textContent = message;
+            status.className = `status ${type}`;
+            addDebugLog(message);
+        }
+
+        function addDebugLog(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            debugContent.innerHTML += `[${timestamp}] ${message}<br>`;
+        }
+
+        function updateVideoInfo() {
+            if (video.readyState >= 1) {
+                videoInfo.innerHTML = `
+                    檔案來源: ${video.currentSrc}<br>
+                    影片長度: ${video.duration} 秒<br>
+                    影片寬度: ${video.videoWidth}px<br>
+                    影片高度: ${video.videoHeight}px<br>
+                    當前時間: ${video.currentTime} 秒<br>
+                    準備狀態: ${video.readyState} (${getReadyStateText(video.readyState)})<br>
+                    網路狀態: ${video.networkState} (${getNetworkStateText(video.networkState)})<br>
+                    是否暫停: ${video.paused}<br>
+                    是否結束: ${video.ended}<br>
+                    音量: ${video.volume}<br>
+                    播放速率: ${video.playbackRate}
+                `;
+            } else {
+                videoInfo.innerHTML = `影片尚未載入完成，當前準備狀態: ${video.readyState}`;
+            }
+        }
+
+        function getReadyStateText(state) {
+            const states = {
+                0: 'HAVE_NOTHING - 沒有資訊',
+                1: 'HAVE_METADATA - 已載入元資料',
+                2: 'HAVE_CURRENT_DATA - 已載入當前位置資料',
+                3: 'HAVE_FUTURE_DATA - 已載入當前和未來資料',
+                4: 'HAVE_ENOUGH_DATA - 已載入足夠資料可播放'
+            };
+            return states[state] || '未知狀態';
+        }
+
+        function getNetworkStateText(state) {
+            const states = {
+                0: 'NETWORK_EMPTY - 初始狀態',
+                1: 'NETWORK_IDLE - 已載入完成',
+                2: 'NETWORK_LOADING - 載入中',
+                3: 'NETWORK_NO_SOURCE - 無來源'
+            };
+            return states[state] || '未知狀態';
+        }
+
+        function testVideoInfo() {
+            addDebugLog('開始測試影片資訊...');
+            addDebugLog(`影片元素存在: ${video ? '是' : '否'}`);
+            addDebugLog(`影片來源: ${video.src}`);
+            addDebugLog(`完整來源: ${video.currentSrc}`);
+            updateVideoInfo();
+        }
+
+        function testVideoLoad() {
+            addDebugLog('開始測試影片載入...');
+            video.load();
+            updateStatus('正在載入影片...', 'info');
+        }
+
+        function testVideoPlay() {
+            addDebugLog('開始測試影片播放...');
+            video.play().then(() => {
+                updateStatus('影片開始播放', 'success');
+            }).catch(error => {
+                updateStatus(`播放失敗: ${error.message}`, 'error');
+                addDebugLog(`播放錯誤: ${error}`);
+            });
+        }
+
+        // 影片事件監聽
+        video.addEventListener('loadstart', () => {
+            updateStatus('開始載入影片', 'info');
+        });
+
+        video.addEventListener('loadedmetadata', () => {
+            updateStatus('影片元資料載入完成', 'success');
+            updateVideoInfo();
+        });
+
+        video.addEventListener('loadeddata', () => {
+            updateStatus('影片資料載入完成', 'success');
+            updateVideoInfo();
+        });
+
+        video.addEventListener('canplay', () => {
+            updateStatus('影片可以開始播放', 'success');
+            updateVideoInfo();
+        });
+
+        video.addEventListener('canplaythrough', () => {
+            updateStatus('影片可以完整播放', 'success');
+            updateVideoInfo();
+        });
+
+        video.addEventListener('error', (e) => {
+            const error = video.error;
+            let errorMessage = '未知錯誤';
+            if (error) {
+                const errorCodes = {
+                    1: 'MEDIA_ERR_ABORTED - 使用者中止',
+                    2: 'MEDIA_ERR_NETWORK - 網路錯誤',
+                    3: 'MEDIA_ERR_DECODE - 解碼錯誤',
+                    4: 'MEDIA_ERR_SRC_NOT_SUPPORTED - 不支援的格式'
+                };
+                errorMessage = errorCodes[error.code] || `錯誤代碼: ${error.code}`;
+            }
+            updateStatus(`影片載入錯誤: ${errorMessage}`, 'error');
+            addDebugLog(`詳細錯誤: ${JSON.stringify(error)}`);
+        });
+
+        video.addEventListener('stalled', () => {
+            updateStatus('影片載入停滯', 'error');
+        });
+
+        video.addEventListener('suspend', () => {
+            addDebugLog('影片載入暫停');
+        });
+
+        video.addEventListener('abort', () => {
+            updateStatus('影片載入中止', 'error');
+        });
+
+        video.addEventListener('emptied', () => {
+            addDebugLog('影片元素已清空');
+        });
+
+        video.addEventListener('timeupdate', () => {
+            updateVideoInfo();
+        });
+
+        // 初始化
+        window.addEventListener('load', () => {
+            updateStatus('頁面載入完成，開始測試...', 'info');
+            testVideoInfo();
+        });
+    </script>
+</body>
+</html>

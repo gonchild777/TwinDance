@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>0610.mp4 測試</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            text-align: center;
+        }
+        video {
+            max-width: 80%;
+            border: 2px solid #333;
+        }
+        .controls {
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px auto;
+            max-width: 600px;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <h1>測試影片：0610.mp4</h1>
+    
+    <div class="controls">
+        <button onclick="loadVideo()">載入影片</button>
+        <button onclick="playPause()">播放/暫停</button>
+        <button onclick="showInfo()">顯示影片資訊</button>
+    </div>
+    
+    <video id="video" controls>
+        您的瀏覽器不支援影片播放。
+    </video>
+    
+    <div id="info" class="info" style="display: none;">
+        <h3>影片資訊</h3>
+        <div id="videoInfo">等待載入...</div>
+    </div>
+    
+    <script>
+        const video = document.getElementById('video');
+        
+        function loadVideo() {
+            video.src = './0610.mp4';
+            video.load();
+            
+            video.addEventListener('loadedmetadata', () => {
+                console.log('影片載入成功');
+                showInfo();
+            });
+            
+            video.addEventListener('error', (e) => {
+                console.error('影片載入失敗:', e);
+                document.getElementById('videoInfo').innerHTML = 
+                    '<span style="color: red;">影片載入失敗！請檢查檔案是否存在。</span>';
+                document.getElementById('info').style.display = 'block';
+            });
+        }
+        
+        function playPause() {
+            if (video.paused) {
+                video.play().catch(err => {
+                    console.error('播放失敗:', err);
+                });
+            } else {
+                video.pause();
+            }
+        }
+        
+        function showInfo() {
+            const info = document.getElementById('videoInfo');
+            
+            if (video.videoWidth && video.videoHeight) {
+                info.innerHTML = `
+                    <strong>檔案路徑:</strong> ${video.src}<br>
+                    <strong>解析度:</strong> ${video.videoWidth} x ${video.videoHeight}<br>
+                    <strong>長度:</strong> ${video.duration ? video.duration.toFixed(2) + ' 秒' : '未知'}<br>
+                    <strong>ReadyState:</strong> ${video.readyState}<br>
+                    <strong>NetworkState:</strong> ${video.networkState}<br>
+                    <strong>CurrentTime:</strong> ${video.currentTime.toFixed(2)} 秒<br>
+                    <strong>狀態:</strong> ${video.paused ? '暫停' : '播放'}
+                `;
+            } else {
+                info.innerHTML = `
+                    <strong>檔案路徑:</strong> ${video.src || '未設定'}<br>
+                    <strong>狀態:</strong> ${video.readyState === 0 ? '未載入' : '載入中...'}<br>
+                    <strong>錯誤:</strong> ${video.error ? video.error.message : '無'}
+                `;
+            }
+            
+            document.getElementById('info').style.display = 'block';
+        }
+        
+        // 自動載入影片
+        window.onload = () => {
+            loadVideo();
+        };
+    </script>
+</body>
+</html>

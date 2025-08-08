@@ -1,0 +1,25 @@
+{
+  "name": "dance-pose-analyzer",
+  "version": "1.0.0",
+  "description": "Real-time dance pose analysis using MediaPipe",
+  "main": "app.js",
+  "scripts": {
+    "start": "node start-https-server.js",
+    "start:http": "node start-https-server.js --http",
+    "serve": "http-server -p 8080 -c-1",
+    "dev": "node start-https-server.js"
+  },
+  "keywords": [
+    "mediapipe",
+    "pose-detection",
+    "dance-analysis",
+    "computer-vision"
+  ],
+  "author": "Dance Analysis Team",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {},
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

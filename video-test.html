@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>影片姿態分析測試</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .warning { background: #fff3cd; color: #856404; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        
+        .video-section {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .video-container {
+            position: relative;
+            flex: 1;
+        }
+        
+        video, canvas {
+            width: 100%;
+            max-width: 480px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+        
+        .controls {
+            margin: 20px 0;
+        }
+        
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        
+        .file-input {
+            margin: 10px 0;
+            padding: 10px;
+            border: 2px dashed #ccc;
+            border-radius: 4px;
+            text-align: center;
+        }
+        
+        .analysis-panel {
+            flex: 1;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+        }
+        
+        pre {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            overflow-x: auto;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>影片姿態分析測試 - 0610.mp4</h1>
+        
+        <div id="status" class="status info">準備測試影片分析功能</div>
+        
+        <div class="controls">
+            <div class="file-input">
+                <input type="file" id="videoFile" accept="video/*">
+                <p>或者直接測試資料夾中的 0610.mp4</p>
+                <button onclick="loadTestVideo()">載入測試影片 (0610.mp4)</button>
+            </div>
+            
+            <button onclick="loadSelectedVideo()" id="loadBtn" disabled>載入選擇的影片</button>
+            <button onclick="playPause()" id="playBtn" disabled>播放</button>
+            <button onclick="resetVideo()" id="resetBtn" disabled>重置</button>
+            <button onclick="togglePoseDetection()" id="poseBtn">切換姿態檢測</button>
+        </div>
+        
+        <div class="video-section">
+            <div class="video-container">
+                <h3>影片播放</h3>
+                <video id="video" controls muted></video>
+                <canvas id="canvas"></canvas>
+                <div>
+                    <input type="range" id="seek" min="0" max="100" value="0" disabled>
+                    <span id="time">00:00 / 00:00</span>
+                </div>
+            </div>
+            
+            <div class="analysis-panel">
+                <h3>姿態分析</h3>
+                <div id="poseInfo">等待影片載入...</div>
+                <div id="landmarks"></div>
+            </div>
+        </div>
+        
+        <div id="console"></div>
+    </div>
+
+    <!-- MediaPipe Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils@0.6/control_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3/drawing_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/pose.js"></script>
+
+    <script>
+        let video, canvas, ctx;
+        let pose;
+        let poseDetectionEnabled = false;
+        let currentFile = null;
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            video = document.getElementById('video');
+            canvas = document.getElementById('canvas');
+            ctx = canvas.getContext('2d');
+            
+            setupEventListeners();
+            initMediaPipe();
+            
+            updateStatus('頁面初始化完成', 'success');
+        });
+        
+        function setupEventListeners() {
+            document.getElementById('videoFile').addEventListener('change', handleFileSelect);
+            video.addEventListener('loadedmetadata', onVideoLoaded);
+            video.addEventListener('timeupdate', updateProgress);
+            video.addEventListener('ended', onVideoEnded);
+            video.addEventListener('error', onVideoError);
+            
+            document.getElementById('seek').addEventListener('input', onSeek);
+        }
+        
+        function initMediaPipe() {
+            if (typeof Pose === 'undefined') {
+                updateStatus('MediaPipe Pose 模組未載入，無法進行姿態檢測', 'warning');
+                return;
+            }
+            
+            try {
+                pose = new Pose({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/${file}`
+                });
+                
+                pose.setOptions({
+                    modelComplexity: 1,
+                    smoothLandmarks: true,
+                    enableSegmentation: false,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+                
+                pose.onResults(onPoseResults);
+                updateStatus('MediaPipe 初始化成功', 'success');
+            } catch (error) {
+                updateStatus('MediaPipe 初始化失敗: ' + error.message, 'error');
+            }
+        }
+        
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                currentFile = file;
+                document.getElementById('loadBtn').disabled = false;
+                updateStatus(`已選擇: ${file.name} (${(file.size/1024/1024).toFixed(1)}MB)`, 'info');
+                addLog(`檔案選擇: ${file.name}, 類型: ${file.type}, 大小: ${file.size} bytes`);
+            }
+        }
+        
+        function loadTestVideo() {
+            // 嘗試載入測試影片
+            video.src = './0610.mp4';
+            video.load();
+            updateStatus('正在載入測試影片 0610.mp4...', 'info');
+            addLog('嘗試載入測試影片: 0610.mp4');
+        }
+        
+        function loadSelectedVideo() {
+            if (!currentFile) return;
+            
+            const url = URL.createObjectURL(currentFile);
+            video.src = url;
+            video.load();
+            updateStatus('正在載入選擇的影片...', 'info');
+            addLog(`載入影片: ${currentFile.name}`);
+        }
+        
+        function onVideoLoaded() {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            document.getElementById('playBtn').disabled = false;
+            document.getElementById('resetBtn').disabled = false;
+            document.getElementById('seek').disabled = false;
+            
+            updateStatus(`影片載入完成 - 解析度: ${video.videoWidth}x${video.videoHeight}, 長度: ${video.duration.toFixed(1)}秒`, 'success');
+            addLog(`影片元數據載入完成`);
+            addLog(`- 解析度: ${video.videoWidth} x ${video.videoHeight}`);
+            addLog(`- 長度: ${video.duration.toFixed(2)} 秒`);
+            addLog(`- ReadyState: ${video.readyState}`);
+        }
+        
+        function playPause() {
+            if (video.paused) {
+                video.play().then(() => {
+                    document.getElementById('playBtn').textContent = '暫停';
+                    updateStatus('影片播放中...', 'success');
+                    startPoseDetection();
+                }).catch(err => {
+                    updateStatus('播放失敗: ' + err.message, 'error');
+                    addLog('播放錯誤: ' + err.message);
+                });
+            } else {
+                video.pause();
+                document.getElementById('playBtn').textContent = '播放';
+                updateStatus('影片已暫停', 'warning');
+                stopPoseDetection();
+            }
+        }
+        
+        function resetVideo() {
+            video.currentTime = 0;
+            document.getElementById('seek').value = 0;
+            updateTime();
+        }
+        
+        function togglePoseDetection() {
+            poseDetectionEnabled = !poseDetectionEnabled;
+            document.getElementById('poseBtn').textContent = 
+                poseDetectionEnabled ? '停止姿態檢測' : '開始姿態檢測';
+            
+            if (poseDetectionEnabled && !video.paused) {
+                startPoseDetection();
+            } else {
+                stopPoseDetection();
+            }
+        }
+        
+        let poseInterval = null;
+        
+        function startPoseDetection() {
+            if (!pose || !poseDetectionEnabled) return;
+            
+            stopPoseDetection();
+            
+            poseInterval = setInterval(async () => {
+                if (video.readyState >= 2 && !video.paused && !video.ended) {
+                    try {
+                        await pose.send({ image: video });
+                    } catch (error) {
+                        addLog('姿態檢測錯誤: ' + error.message);
+                    }
+                }
+            }, 100);
+            
+            addLog('開始姿態檢測');
+        }
+        
+        function stopPoseDetection() {
+            if (poseInterval) {
+                clearInterval(poseInterval);
+                poseInterval = null;
+            }
+            
+            // Clear canvas
+            if (ctx) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+        
+        function onPoseResults(results) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (results.poseLandmarks) {
+                // Draw pose
+                if (typeof drawConnectors !== 'undefined') {
+                    drawConnectors(ctx, results.poseLandmarks, POSE_CONNECTIONS, 
+                        { color: '#00FF00', lineWidth: 2 });
+                }
+                if (typeof drawLandmarks !== 'undefined') {
+                    drawLandmarks(ctx, results.poseLandmarks, 
+                        { color: '#FF0000', lineWidth: 2 });
+                }
+                
+                // Update info
+                document.getElementById('poseInfo').innerHTML = 
+                    `檢測到 ${results.poseLandmarks.length} 個關節點<br>` +
+                    `時間: ${video.currentTime.toFixed(2)}s`;
+                
+                // Log pose detection
+                if (Math.floor(video.currentTime) % 2 === 0) {
+                    addLog(`姿態檢測成功 - 時間: ${video.currentTime.toFixed(2)}s, 關節點: ${results.poseLandmarks.length}`);
+                }
+            } else {
+                document.getElementById('poseInfo').textContent = '未檢測到姿態';
+            }
+        }
+        
+        function updateProgress() {
+            const progress = (video.currentTime / video.duration) * 100;
+            document.getElementById('seek').value = progress;
+            updateTime();
+        }
+        
+        function updateTime() {
+            const current = formatTime(video.currentTime || 0);
+            const duration = formatTime(video.duration || 0);
+            document.getElementById('time').textContent = `${current} / ${duration}`;
+        }
+        
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        function onSeek(event) {
+            const time = (parseFloat(event.target.value) / 100) * video.duration;
+            video.currentTime = time;
+        }
+        
+        function onVideoEnded() {
+            document.getElementById('playBtn').textContent = '播放';
+            updateStatus('影片播放完畢', 'info');
+            stopPoseDetection();
+        }
+        
+        function onVideoError(event) {
+            updateStatus('影片載入錯誤', 'error');
+            addLog('影片錯誤: ' + JSON.stringify({
+                error: video.error,
+                networkState: video.networkState,
+                readyState: video.readyState
+            }));
+        }
+        
+        function updateStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+        
+        function addLog(message) {
+            const consoleDiv = document.getElementById('console');
+            if (!consoleDiv.innerHTML.includes('<h3>')) {
+                consoleDiv.innerHTML = '<h3>執行日誌</h3><pre id="logContent"></pre>';
+            }
+            
+            const logContent = document.getElementById('logContent');
+            const timestamp = new Date().toLocaleTimeString();
+            logContent.textContent += `[${timestamp}] ${message}\n`;
+            logContent.scrollTop = logContent.scrollHeight;
+        }
+        
+        // MediaPipe pose connections
+        const POSE_CONNECTIONS = [
+            [0, 1], [1, 2], [2, 3], [3, 7], [0, 4], [4, 5], [5, 6], [6, 8],
+            [9, 10], [11, 12], [11, 13], [13, 15], [15, 17], [15, 19], [15, 21],
+            [17, 19], [12, 14], [14, 16], [16, 18], [16, 20], [16, 22], [18, 20],
+            [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [27, 29], [29, 31],
+            [24, 26], [26, 28], [28, 30], [30, 32]
+        ];
+    </script>
+</body>
+</html>

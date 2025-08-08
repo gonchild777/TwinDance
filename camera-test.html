@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>攝影機測試 - 需要 HTTPS</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+            text-align: center;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .warning { background-color: #fff3cd; color: #856404; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        
+        video {
+            width: 100%;
+            max-width: 640px;
+            height: auto;
+            border: 3px solid #007bff;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 18px;
+            margin: 10px;
+        }
+        
+        button:hover {
+            background-color: #0056b3;
+        }
+        
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .instructions {
+            background-color: #e7f3ff;
+            border: 1px solid #bee5eb;
+            border-radius: 5px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+        }
+        
+        .protocol-info {
+            font-size: 14px;
+            margin: 10px 0;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        
+        .https-link {
+            background-color: #28a745;
+            color: white;
+            padding: 10px 20px;
+            text-decoration: none;
+            border-radius: 5px;
+            display: inline-block;
+            margin: 10px;
+        }
+        
+        .https-link:hover {
+            background-color: #218838;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>攝影機功能測試</h1>
+        
+        <div class="protocol-info">
+            <strong>當前連線資訊：</strong><br>
+            協議: <span id="protocol"></span><br>
+            主機: <span id="hostname"></span><br>
+            完整地址: <span id="fullUrl"></span>
+        </div>
+        
+        <div id="status" class="status info">正在檢查環境...</div>
+        
+        <div id="httpsInstructions" class="instructions" style="display: none;">
+            <h3>🔒 如何啟用攝影機功能：</h3>
+            <p><strong>方法一：使用 HTTPS 連線</strong></p>
+            <ol>
+                <li>關閉當前的 HTTP 伺服器 (Ctrl+C)</li>
+                <li>執行以下命令啟動 HTTPS 伺服器：
+                    <code style="background: #f4f4f4; padding: 5px; display: block; margin: 10px 0;">
+                        npx http-server -p 8443 -S -o
+                    </code>
+                </li>
+                <li>或者直接點擊：<a href="https://localhost:8443/camera-test.html" class="https-link">HTTPS 版本</a></li>
+                <li>瀏覽器會顯示安全警告，點擊「高級」→「繼續前往」</li>
+            </ol>
+            
+            <p><strong>方法二：使用 Chrome 的不安全模式（僅供測試）</strong></p>
+            <ol>
+                <li>關閉所有 Chrome 視窗</li>
+                <li>使用以下命令啟動 Chrome：
+                    <code style="background: #f4f4f4; padding: 5px; display: block; margin: 10px 0;">
+                        chrome.exe --unsafely-treat-insecure-origin-as-secure=http://localhost:8081 --user-data-dir=C:\temp\chrome-temp
+                    </code>
+                </li>
+            </ol>
+        </div>
+        
+        <button id="testCameraBtn" onclick="testCamera()">測試攝影機</button>
+        <button id="stopCameraBtn" onclick="stopCamera()" disabled>停止攝影機</button>
+        
+        <video id="cameraVideo" autoplay muted style="display: none;"></video>
+        
+        <div id="cameraInfo" style="margin-top: 20px; text-align: left;"></div>
+    </div>
+
+    <script>
+        let videoStream = null;
+        const video = document.getElementById('cameraVideo');
+        const status = document.getElementById('status');
+        const testBtn = document.getElementById('testCameraBtn');
+        const stopBtn = document.getElementById('stopCameraBtn');
+        const cameraInfo = document.getElementById('cameraInfo');
+        
+        // 顯示當前連線資訊
+        function displayConnectionInfo() {
+            document.getElementById('protocol').textContent = window.location.protocol;
+            document.getElementById('hostname').textContent = window.location.hostname;
+            document.getElementById('fullUrl').textContent = window.location.href;
+        }
+        
+        // 檢查環境
+        function checkEnvironment() {
+            const isHttps = window.location.protocol === 'https:';
+            const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+            const hasGetUserMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+            
+            console.log('Environment check:', {
+                isHttps,
+                isLocalhost,
+                hasGetUserMedia,
+                protocol: window.location.protocol,
+                hostname: window.location.hostname
+            });
+            
+            if (isHttps) {
+                status.textContent = '✅ HTTPS 環境，攝影機功能可用';
+                status.className = 'status success';
+                testBtn.disabled = false;
+            } else {
+                status.textContent = '❌ HTTP 環境，攝影機功能被瀏覽器封鎖';
+                status.className = 'status error';
+                document.getElementById('httpsInstructions').style.display = 'block';
+                testBtn.disabled = true;
+            }
+            
+            if (!hasGetUserMedia) {
+                status.textContent = '❌ 瀏覽器不支援攝影機功能';
+                status.className = 'status error';
+                testBtn.disabled = true;
+            }
+        }
+        
+        // 測試攝影機
+        async function testCamera() {
+            try {
+                status.textContent = '🔄 正在請求攝影機權限...';
+                status.className = 'status info';
+                
+                const constraints = {
+                    video: { 
+                        width: { ideal: 640, max: 1280 },
+                        height: { ideal: 480, max: 720 },
+                        facingMode: 'user'
+                    },
+                    audio: false
+                };
+                
+                console.log('Requesting camera with constraints:', constraints);
+                videoStream = await navigator.mediaDevices.getUserMedia(constraints);
+                
+                video.srcObject = videoStream;
+                video.style.display = 'block';
+                
+                status.textContent = '✅ 攝影機啟動成功！';
+                status.className = 'status success';
+                
+                testBtn.disabled = true;
+                stopBtn.disabled = false;
+                
+                // 顯示攝影機資訊
+                video.addEventListener('loadedmetadata', () => {
+                    const track = videoStream.getVideoTracks()[0];
+                    const settings = track.getSettings();
+                    
+                    cameraInfo.innerHTML = `
+                        <h3>攝影機資訊：</h3>
+                        <p><strong>解析度：</strong> ${settings.width} x ${settings.height}</p>
+                        <p><strong>幀率：</strong> ${settings.frameRate} fps</p>
+                        <p><strong>設備ID：</strong> ${settings.deviceId}</p>
+                        <p><strong>朝向：</strong> ${settings.facingMode}</p>
+                    `;
+                });
+                
+            } catch (error) {
+                console.error('Camera access error:', error);
+                
+                let errorMessage = '攝影機存取失敗';
+                
+                switch (error.name) {
+                    case 'NotAllowedError':
+                        errorMessage = '❌ 攝影機權限被拒絕';
+                        break;
+                    case 'NotFoundError':
+                        errorMessage = '❌ 未找到攝影機設備';
+                        break;
+                    case 'NotReadableError':
+                        errorMessage = '❌ 攝影機正被其他程式使用';
+                        break;
+                    case 'OverconstrainedError':
+                        errorMessage = '❌ 攝影機設定不支援';
+                        break;
+                    case 'SecurityError':
+                        errorMessage = '❌ 安全性錯誤：需要 HTTPS 連線';
+                        break;
+                    default:
+                        errorMessage = `❌ 未知錯誤：${error.message}`;
+                }
+                
+                status.textContent = errorMessage;
+                status.className = 'status error';
+            }
+        }
+        
+        // 停止攝影機
+        function stopCamera() {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+            
+            video.srcObject = null;
+            video.style.display = 'none';
+            
+            status.textContent = '⏹️ 攝影機已停止';
+            status.className = 'status info';
+            
+            testBtn.disabled = false;
+            stopBtn.disabled = true;
+            
+            cameraInfo.innerHTML = '';
+        }
+        
+        // 初始化
+        window.addEventListener('load', () => {
+            displayConnectionInfo();
+            checkEnvironment();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,674 @@
+{
+  "mediapipe_landmarks": {
+    "0": "鼻子",
+    "1": "左眼內角",
+    "2": "左眼",
+    "3": "左眼外角",
+    "4": "右眼內角",
+    "5": "右眼",
+    "6": "右眼外角",
+    "7": "左耳",
+    "8": "右耳",
+    "9": "嘴角左",
+    "10": "嘴角右",
+    "11": "左肩",
+    "12": "右肩",
+    "13": "左肘",
+    "14": "右肘",
+    "15": "左腕",
+    "16": "右腕",
+    "17": "左小指",
+    "18": "右小指",
+    "19": "左食指",
+    "20": "右食指",
+    "21": "左拇指",
+    "22": "右拇指",
+    "23": "左髖",
+    "24": "右髖",
+    "25": "左膝",
+    "26": "右膝",
+    "27": "左踝",
+    "28": "右踝",
+    "29": "左腳跟",
+    "30": "右腳跟",
+    "31": "左腳趾",
+    "32": "右腳趾"
+  },
+  "dance_style_mappings": {
+    "Ballet": {
+      "name": "芭蕾舞",
+      "primary_points": [
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28
+      ],
+      "key_angles": {
+        "left_elbow": {
+          "points": [
+            11,
+            13,
+            15
+          ],
+          "ideal_range": [
+            120,
+            180
+          ],
+          "description": "左手肘角度 - 優雅伸展"
+        },
+        "right_elbow": {
+          "points": [
+            12,
+            14,
+            16
+          ],
+          "ideal_range": [
+            120,
+            180
+          ],
+          "description": "右手肘角度 - 優雅伸展"
+        },
+        "left_knee": {
+          "points": [
+            23,
+            25,
+            27
+          ],
+          "ideal_range": [
+            160,
+            180
+          ],
+          "description": "左膝角度 - 腿部伸直"
+        },
+        "right_knee": {
+          "points": [
+            24,
+            26,
+            28
+          ],
+          "ideal_range": [
+            160,
+            180
+          ],
+          "description": "右膝角度 - 腿部伸直"
+        },
+        "arm_line": {
+          "points": [
+            15,
+            13,
+            11,
+            12,
+            14,
+            16
+          ],
+          "ideal_range": [
+            160,
+            180
+          ],
+          "description": "手臂線條 - 流暢延伸"
+        }
+      },
+      "highlight_color": "#ff6b6b",
+      "emphasis": "手臂優雅延伸、腿部挺直、整體線條流暢"
+    },
+    "Street Dance": {
+      "name": "街舞",
+      "primary_points": [
+        11,
+        12,
+        13,
+        14,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28
+      ],
+      "key_angles": {
+        "left_knee": {
+          "points": [
+            23,
+            25,
+            27
+          ],
+          "ideal_range": [
+            30,
+            120
+          ],
+          "description": "左膝彎曲 - 律動靈活性"
+        },
+        "right_knee": {
+          "points": [
+            24,
+            26,
+            28
+          ],
+          "ideal_range": [
+            30,
+            120
+          ],
+          "description": "右膝彎曲 - 律動靈活性"
+        },
+        "left_hip": {
+          "points": [
+            11,
+            23,
+            25
+          ],
+          "ideal_range": [
+            60,
+            150
+          ],
+          "description": "左髖角度 - 身體協調"
+        },
+        "right_hip": {
+          "points": [
+            12,
+            24,
+            26
+          ],
+          "ideal_range": [
+            60,
+            150
+          ],
+          "description": "右髖角度 - 身體協調"
+        },
+        "shoulder_isolation": {
+          "points": [
+            11,
+            12,
+            0
+          ],
+          "ideal_range": [
+            90,
+            180
+          ],
+          "description": "肩膀分離 - isolation技巧"
+        }
+      },
+      "highlight_color": "#4ecdc4",
+      "emphasis": "膝蓋靈活彎曲、髖部協調、肩膀分離動作"
+    },
+    "Flamenco": {
+      "name": "佛朗明哥",
+      "primary_points": [
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        19,
+        21,
+        23,
+        24
+      ],
+      "key_angles": {
+        "left_wrist": {
+          "points": [
+            13,
+            15,
+            19
+          ],
+          "ideal_range": [
+            90,
+            180
+          ],
+          "description": "左手腕角度 - 戲劇性表現"
+        },
+        "right_wrist": {
+          "points": [
+            14,
+            16,
+            20
+          ],
+          "ideal_range": [
+            90,
+            180
+          ],
+          "description": "右手腕角度 - 戲劇性表現"
+        },
+        "left_arm_drama": {
+          "points": [
+            11,
+            13,
+            15
+          ],
+          "ideal_range": [
+            90,
+            150
+          ],
+          "description": "左臂戲劇角度"
+        },
+        "right_arm_drama": {
+          "points": [
+            12,
+            14,
+            16
+          ],
+          "ideal_range": [
+            90,
+            150
+          ],
+          "description": "右臂戲劇角度"
+        },
+        "spine_arch": {
+          "points": [
+            11,
+            23,
+            24
+          ],
+          "ideal_range": [
+            150,
+            180
+          ],
+          "description": "脊椎弓形 - 身體張力"
+        }
+      },
+      "highlight_color": "#ff9f43",
+      "emphasis": "手腕旋轉表現、手臂戲劇性開展、脊椎弓形張力"
+    },
+    "Modern Dance": {
+      "name": "現代舞",
+      "primary_points": [
+        11,
+        12,
+        23,
+        24,
+        25,
+        26,
+        0,
+        9,
+        10
+      ],
+      "key_angles": {
+        "left_hip_flex": {
+          "points": [
+            11,
+            23,
+            25
+          ],
+          "ideal_range": [
+            45,
+            135
+          ],
+          "description": "左髖彎曲 - 地板動作"
+        },
+        "right_hip_flex": {
+          "points": [
+            12,
+            24,
+            26
+          ],
+          "ideal_range": [
+            45,
+            135
+          ],
+          "description": "右髖彎曲 - 地板動作"
+        },
+        "spine_curve": {
+          "points": [
+            0,
+            11,
+            23
+          ],
+          "ideal_range": [
+            150,
+            180
+          ],
+          "description": "脊椎曲線 - 情感表達"
+        },
+        "torso_lean": {
+          "points": [
+            11,
+            12,
+            23
+          ],
+          "ideal_range": [
+            120,
+            170
+          ],
+          "description": "軀幹傾斜 - 重心轉移"
+        },
+        "contraction": {
+          "points": [
+            11,
+            23,
+            25
+          ],
+          "ideal_range": [
+            90,
+            140
+          ],
+          "description": "收縮動作"
+        }
+      },
+      "highlight_color": "#a55eea",
+      "emphasis": "髖部靈活性、脊椎曲線表達、軀幹收縮與釋放"
+    },
+    "Latin Dance": {
+      "name": "拉丁舞",
+      "primary_points": [
+        23,
+        24,
+        25,
+        26,
+        11,
+        12,
+        0
+      ],
+      "key_angles": {
+        "left_hip_isolation": {
+          "points": [
+            11,
+            23,
+            25
+          ],
+          "ideal_range": [
+            80,
+            140
+          ],
+          "description": "左髖分離 - 拉丁律動"
+        },
+        "right_hip_isolation": {
+          "points": [
+            12,
+            24,
+            26
+          ],
+          "ideal_range": [
+            80,
+            140
+          ],
+          "description": "右髖分離 - 拉丁律動"
+        },
+        "spine_rotation": {
+          "points": [
+            11,
+            0,
+            12
+          ],
+          "ideal_range": [
+            160,
+            180
+          ],
+          "description": "脊椎旋轉"
+        },
+        "leg_coordination": {
+          "points": [
+            23,
+            25,
+            27
+          ],
+          "ideal_range": [
+            100,
+            160
+          ],
+          "description": "腿部協調"
+        },
+        "hip_roll": {
+          "points": [
+            23,
+            24,
+            0
+          ],
+          "ideal_range": [
+            170,
+            180
+          ],
+          "description": "髖部滾動"
+        }
+      },
+      "highlight_color": "#26de81",
+      "emphasis": "髖部分離與律動、脊椎旋轉、腿部快速協調"
+    },
+    "Chinese Classical": {
+      "name": "中國古典舞",
+      "primary_points": [
+        15,
+        16,
+        13,
+        14,
+        11,
+        12,
+        23,
+        24,
+        17,
+        19,
+        21
+      ],
+      "key_angles": {
+        "left_wrist_curve": {
+          "points": [
+            13,
+            15,
+            19
+          ],
+          "ideal_range": [
+            45,
+            90
+          ],
+          "description": "左腕曲線 - 蘭花指"
+        },
+        "right_wrist_curve": {
+          "points": [
+            14,
+            16,
+            20
+          ],
+          "ideal_range": [
+            45,
+            90
+          ],
+          "description": "右腕曲線 - 蘭花指"
+        },
+        "waist_bend": {
+          "points": [
+            11,
+            23,
+            25
+          ],
+          "ideal_range": [
+            120,
+            170
+          ],
+          "description": "腰部彎曲 - 身韻表現"
+        },
+        "shoulder_flow": {
+          "points": [
+            15,
+            11,
+            12
+          ],
+          "ideal_range": [
+            140,
+            180
+          ],
+          "description": "肩膀流暢性"
+        },
+        "hand_form": {
+          "points": [
+            15,
+            19,
+            21
+          ],
+          "ideal_range": [
+            60,
+            120
+          ],
+          "description": "手型變化"
+        }
+      },
+      "highlight_color": "#fd79a8",
+      "emphasis": "手腕優雅曲線、腰部身韻表現、肩膀流暢性"
+    },
+    "Indian Dance": {
+      "name": "印度舞",
+      "primary_points": [
+        15,
+        16,
+        13,
+        14,
+        17,
+        18,
+        19,
+        20,
+        0,
+        1,
+        5
+      ],
+      "key_angles": {
+        "left_mudra": {
+          "points": [
+            13,
+            15,
+            19
+          ],
+          "ideal_range": [
+            60,
+            120
+          ],
+          "description": "左手手印 - Mudra"
+        },
+        "right_mudra": {
+          "points": [
+            14,
+            16,
+            20
+          ],
+          "ideal_range": [
+            60,
+            120
+          ],
+          "description": "右手手印 - Mudra"
+        },
+        "elbow_precision": {
+          "points": [
+            11,
+            13,
+            15
+          ],
+          "ideal_range": [
+            90,
+            135
+          ],
+          "description": "手肘精確度"
+        },
+        "neck_position": {
+          "points": [
+            0,
+            11,
+            12
+          ],
+          "ideal_range": [
+            160,
+            180
+          ],
+          "description": "頸部位置"
+        },
+        "finger_extension": {
+          "points": [
+            15,
+            17,
+            19
+          ],
+          "ideal_range": [
+            170,
+            180
+          ],
+          "description": "手指伸展"
+        }
+      },
+      "highlight_color": "#ffeaa7",
+      "emphasis": "手印精確性、手肘定位、頸部與面部表情配合"
+    },
+    "African Dance": {
+      "name": "非洲舞",
+      "primary_points": [
+        23,
+        24,
+        25,
+        26,
+        11,
+        12,
+        27,
+        28,
+        0
+      ],
+      "key_angles": {
+        "left_hip_dynamic": {
+          "points": [
+            11,
+            23,
+            25
+          ],
+          "ideal_range": [
+            30,
+            120
+          ],
+          "description": "左髖動態 - 節奏感"
+        },
+        "right_hip_dynamic": {
+          "points": [
+            12,
+            24,
+            26
+          ],
+          "ideal_range": [
+            30,
+            120
+          ],
+          "description": "右髖動態 - 節奏感"
+        },
+        "knee_bounce": {
+          "points": [
+            23,
+            25,
+            27
+          ],
+          "ideal_range": [
+            60,
+            140
+          ],
+          "description": "膝蓋彈跳"
+        },
+        "torso_lean": {
+          "points": [
+            0,
+            11,
+            23
+          ],
+          "ideal_range": [
+            140,
+            170
+          ],
+          "description": "軀幹傾斜"
+        },
+        "polyrhythm": {
+          "points": [
+            11,
+            23,
+            27
+          ],
+          "ideal_range": [
+            90,
+            150
+          ],
+          "description": "多節奏協調"
+        }
+      },
+      "highlight_color": "#e17055",
+      "emphasis": "髖部動態節奏、膝蓋彈跳、多節奏身體協調"
+    }
+  }
+}

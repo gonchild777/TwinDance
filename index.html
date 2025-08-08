@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>即時舞蹈風格姿態分析系統</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="container">
+                <h1>即時舞蹈風格姿態分析系統</h1>
+                <p class="subtitle">使用MediaPipe技術進行33個關節點的即時姿態檢測與舞蹈風格分析</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="container">
+                <div class="analysis-layout">
+                    <!-- Left Panel - Controls -->
+                    <aside class="left-panel">
+                        <!-- Input Mode Selection -->
+                        <div class="input-mode-card card">
+                            <div class="card__body">
+                                <h3>輸入模式選擇</h3>
+                                <div class="form-group">
+                                    <label class="form-label">選擇輸入來源</label>
+                                    <div class="input-mode-selector">
+                                        <label class="mode-option">
+                                            <input type="radio" name="inputMode" value="camera" checked>
+                                            <span class="mode-label">
+                                                <span class="mode-icon">📹</span>
+                                                即時攝影機
+                                            </span>
+                                        </label>
+                                        <label class="mode-option">
+                                            <input type="radio" name="inputMode" value="upload">
+                                            <span class="mode-label">
+                                                <span class="mode-icon">📁</span>
+                                                上傳影片
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- Upload Video Section -->
+                                <div id="uploadSection" class="upload-section hidden">
+                                    <div class="form-group">
+                                        <label for="videoFile" class="form-label">選擇影片檔案</label>
+                                        <input type="file" id="videoFile" class="form-control file-input" accept="video/mp4,video/webm,video/avi,video/mov,video/ogg,video/*">
+                                        <div class="file-info">
+                                            支援格式：MP4, WebM, AVI, MOV, OGG<br>
+                                            建議檔案大小：小於 100MB
+                                        </div>
+                                    </div>
+                                    <div class="upload-controls">
+                                        <button id="loadVideo" class="btn btn--primary" disabled>載入影片</button>
+                                        <button id="clearVideo" class="btn btn--outline" disabled>清除影片</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="control-card card">
+                            <div class="card__body">
+                                <h3>舞蹈風格選擇</h3>
+                                <div class="form-group">
+                                    <label for="danceStyle" class="form-label">選擇分析風格</label>
+                                    <div class="select-wrapper">
+                                        <select id="danceStyle" class="form-control">
+                                            <option value="">-- 請選擇舞蹈風格 --</option>
+                                            <option value="Ballet">芭蕾舞 (Ballet)</option>
+                                            <option value="Street Dance">街舞 (Street Dance)</option>
+                                            <option value="Flamenco">佛朗明哥 (Flamenco)</option>
+                                            <option value="Modern Dance">現代舞 (Modern Dance)</option>
+                                            <option value="Latin Dance">拉丁舞 (Latin Dance)</option>
+                                            <option value="Chinese Classical">中國古典舞 (Chinese Classical)</option>
+                                            <option value="Indian Dance">印度舞 (Indian Dance)</option>
+                                            <option value="African Dance">非洲舞 (African Dance)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">檢測設定</label>
+                                    <div class="control-item">
+                                        <label for="showSkeleton" class="checkbox-label">
+                                            <input type="checkbox" id="showSkeleton" checked>
+                                            顯示骨架覆蓋
+                                        </label>
+                                    </div>
+                                    <div class="control-item">
+                                        <label for="confidence" class="form-label">檢測信心度: <span id="confidenceValue">0.5</span></label>
+                                        <input type="range" id="confidence" class="range-input" min="0.1" max="1" step="0.1" value="0.5">
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">演示模式</label>
+                                    <div class="control-item">
+                                        <label for="demoMode" class="checkbox-label">
+                                            <input type="checkbox" id="demoMode">
+                                            使用演示數據 (無需攝像頭)
+                                        </label>
+                                    </div>
+                                    <div class="control-item">
+                                        <button id="forceDemoMode" class="btn btn--outline">強制啟動演示模式</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Key Angles Display -->
+                        <div class="angles-card card">
+                            <div class="card__body">
+                                <h3>關鍵角度分析</h3>
+                                <div id="keyAngles" class="angles-list">
+                                    <div class="placeholder-text">請選擇舞蹈風格</div>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <!-- Center Panel - Video Feed -->
+                    <div class="center-panel">
+                        <div class="video-container card">
+                            <div class="card__body">
+                                <div class="video-header">
+                                    <h3 id="videoHeaderTitle">即時姿態檢測</h3>
+                                    <div class="status-indicator">
+                                        <div id="cameraStatus" class="status status--error">請選擇輸入模式</div>
+                                    </div>
+                                </div>
+                                
+                                <div id="loadingMessage" class="loading-message">
+                                    <p>正在載入MediaPipe資源...</p>
+                                    <div class="loading-spinner"></div>
+                                </div>
+                                
+                                <div class="video-wrapper">
+                                    <video id="inputVideo" class="input-video" playsinline muted></video>
+                                    <canvas id="outputCanvas" class="output-canvas"></canvas>
+                                    <div id="demoOverlay" class="demo-overlay hidden">
+                                        <div class="demo-pose">
+                                            <div class="demo-title">演示模式</div>
+                                            <div class="pose-skeleton">
+                                                <div class="joint head" style="top: 15%; left: 50%;" data-label="頭部"></div>
+                                                <div class="joint shoulder" style="top: 30%; left: 40%;" data-label="左肩"></div>
+                                                <div class="joint shoulder" style="top: 30%; left: 60%;" data-label="右肩"></div>
+                                                <div class="joint elbow" style="top: 45%; left: 30%;" data-label="左肘"></div>
+                                                <div class="joint elbow" style="top: 45%; left: 70%;" data-label="右肘"></div>
+                                                <div class="joint wrist" style="top: 60%; left: 25%;" data-label="左腕"></div>
+                                                <div class="joint wrist" style="top: 60%; left: 75%;" data-label="右腕"></div>
+                                                <div class="joint hip" style="top: 55%; left: 45%;" data-label="左髖"></div>
+                                                <div class="joint hip" style="top: 55%; left: 55%;" data-label="右髖"></div>
+                                                <div class="joint knee" style="top: 75%; left: 42%;" data-label="左膝"></div>
+                                                <div class="joint knee" style="top: 75%; left: 58%;" data-label="右膝"></div>
+                                                <div class="joint ankle" style="top: 90%; left: 40%;" data-label="左踝"></div>
+                                                <div class="joint ankle" style="top: 90%; left: 60%;" data-label="右踝"></div>
+                                                <!-- Skeleton lines -->
+                                                <svg class="skeleton-lines" viewBox="0 0 100 100">
+                                                    <line x1="50" y1="15" x2="40" y2="30" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="50" y1="15" x2="60" y2="30" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="40" y1="30" x2="60" y2="30" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="40" y1="30" x2="30" y2="45" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="60" y1="30" x2="70" y2="45" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="30" y1="45" x2="25" y2="60" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="70" y1="45" x2="75" y2="60" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="45" y1="55" x2="55" y2="55" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="45" y1="55" x2="42" y2="75" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="55" y1="55" x2="58" y2="75" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="42" y1="75" x2="40" y2="90" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                    <line x1="58" y1="75" x2="60" y2="90" stroke="#4ecdc4" stroke-width="0.5"/>
+                                                </svg>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Camera Controls -->
+                                <div id="cameraControls" class="video-controls">
+                                    <button id="startCamera" class="btn btn--primary">啟動攝像頭</button>
+                                    <button id="captureFrame" class="btn btn--secondary" disabled>捕捉姿態</button>
+                                    <button id="resetView" class="btn btn--outline">重置</button>
+                                </div>
+                                
+                                <!-- Video Controls -->
+                                <div id="videoControls" class="video-controls hidden">
+                                    <button id="playPause" class="btn btn--primary" disabled>播放</button>
+                                    <button id="restartVideo" class="btn btn--secondary" disabled>重新開始</button>
+                                    <button id="captureFrameVideo" class="btn btn--secondary" disabled>捕捉畫面</button>
+                                    <div class="video-timeline">
+                                        <input type="range" id="videoSeek" class="range-input" min="0" max="100" value="0" disabled>
+                                        <div class="time-display">
+                                            <span id="currentTime">00:00</span> / <span id="duration">00:00</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Panel - Analysis Results -->
+                    <aside class="right-panel">
+                        <div class="measurements-card card">
+                            <div class="card__body">
+                                <h3>即時角度測量</h3>
+                                <div id="realTimeAngles" class="measurements-list">
+                                    <div class="placeholder-text">等待姿態檢測</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Pose Quality Feedback -->
+                        <div class="feedback-card card">
+                            <div class="card__body">
+                                <h3>姿態品質回饋</h3>
+                                <div id="poseQuality" class="quality-indicator">
+                                    <div class="quality-score">
+                                        <div class="score-circle">
+                                            <span id="qualityScore">--</span>
+                                        </div>
+                                        <p>整體品質分數</p>
+                                    </div>
+                                    <div class="feedback-details" id="feedbackDetails">
+                                        <div class="placeholder-text">開始檢測以獲得回饋</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+
+                <!-- Bottom Panel - Style Confidence Scores -->
+                <section class="confidence-section">
+                    <div class="confidence-card card">
+                        <div class="card__body">
+                            <h3>舞蹈風格相似度分析</h3>
+                            <p class="subtitle">當前姿態與不同舞蹈風格的相似程度</p>
+                            <div id="styleConfidence" class="confidence-grid">
+                                <div class="placeholder-text">等待姿態分析</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Landmarks Info Panel -->
+                <section class="info-panel card">
+                    <div class="card__body">
+                        <h3>MediaPipe 33個關節點位置</h3>
+                        <div class="landmarks-info">
+                            <div class="landmark-group">
+                                <h4>頭部與面部 (0-10)</h4>
+                                <div class="landmark-list">
+                                    <span class="landmark" data-index="0">鼻子</span>
+                                    <span class="landmark" data-index="1">左眼內角</span>
+                                    <span class="landmark" data-index="2">左眼</span>
+                                    <span class="landmark" data-index="3">左眼外角</span>
+                                    <span class="landmark" data-index="4">右眼內角</span>
+                                    <span class="landmark" data-index="5">右眼</span>
+                                    <span class="landmark" data-index="6">右眼外角</span>
+                                    <span class="landmark" data-index="7">左耳</span>
+                                    <span class="landmark" data-index="8">右耳</span>
+                                    <span class="landmark" data-index="9">嘴角左</span>
+                                    <span class="landmark" data-index="10">嘴角右</span>
+                                </div>
+                            </div>
+                            <div class="landmark-group">
+                                <h4>上半身 (11-22)</h4>
+                                <div class="landmark-list">
+                                    <span class="landmark" data-index="11">左肩</span>
+                                    <span class="landmark" data-index="12">右肩</span>
+                                    <span class="landmark" data-index="13">左肘</span>
+                                    <span class="landmark" data-index="14">右肘</span>
+                                    <span class="landmark" data-index="15">左腕</span>
+                                    <span class="landmark" data-index="16">右腕</span>
+                                    <span class="landmark" data-index="17">左小指</span>
+                                    <span class="landmark" data-index="18">右小指</span>
+                                    <span class="landmark" data-index="19">左食指</span>
+                                    <span class="landmark" data-index="20">右食指</span>
+                                    <span class="landmark" data-index="21">左拇指</span>
+                                    <span class="landmark" data-index="22">右拇指</span>
+                                </div>
+                            </div>
+                            <div class="landmark-group">
+                                <h4>下半身 (23-32)</h4>
+                                <div class="landmark-list">
+                                    <span class="landmark" data-index="23">左髖</span>
+                                    <span class="landmark" data-index="24">右髖</span>
+                                    <span class="landmark" data-index="25">左膝</span>
+                                    <span class="landmark" data-index="26">右膝</span>
+                                    <span class="landmark" data-index="27">左踝</span>
+                                    <span class="landmark" data-index="28">右踝</span>
+                                    <span class="landmark" data-index="29">左腳跟</span>
+                                    <span class="landmark" data-index="30">右腳跟</span>
+                                    <span class="landmark" data-index="31">左腳趾</span>
+                                    <span class="landmark" data-index="32">右腳趾</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Load MediaPipe from CDN with improved error handling -->
+    <script>
+        let mediaPipeScriptsLoaded = 0;
+        let totalMediaPipeScripts = 4;
+        
+        function checkMediaPipeLoadComplete() {
+            mediaPipeScriptsLoaded++;
+            console.log(`MediaPipe script loaded: ${mediaPipeScriptsLoaded}/${totalMediaPipeScripts}`);
+            
+            if (mediaPipeScriptsLoaded === totalMediaPipeScripts) {
+                console.log('All MediaPipe scripts loaded successfully');
+                window.mediaPipeReady = true;
+                if (window.initializeMediaPipeWhenReady) {
+                    window.initializeMediaPipeWhenReady();
+                }
+            }
+        }
+        
+        function handleMediaPipeError(scriptName) {
+            console.warn(`MediaPipe script failed to load: ${scriptName}`);
+            window.mediaPipeLoadError = true;
+            
+            if (window.handleMediaPipeLoadError) {
+                window.handleMediaPipeLoadError();
+            }
+        }
+    </script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.js" 
+            onload="checkMediaPipeLoadComplete()" 
+            onerror="handleMediaPipeError('camera_utils')"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils@0.6/control_utils.js" 
+            onload="checkMediaPipeLoadComplete()" 
+            onerror="handleMediaPipeError('control_utils')"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3/drawing_utils.js" 
+            onload="checkMediaPipeLoadComplete()" 
+            onerror="handleMediaPipeError('drawing_utils')"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/pose.js" 
+            onload="checkMediaPipeLoadComplete()" 
+            onerror="handleMediaPipeError('pose')"></script>
+    
+    <script>
+        // Simplified error handler - will be replaced by enhanced version
+        function handleMediaPipeError() {
+            console.warn('MediaPipe library failed to load, enabling demo mode');
+            window.mediaPipeLoadError = true;
+        }
+        
+        // Initialize enhanced MediaPipe loading when ready
+        window.handleMediaPipeLoadError = function() {
+            console.warn('MediaPipe libraries failed to load, enabling demo mode');
+            document.getElementById('demoMode').checked = true;
+            const loadingMsg = document.getElementById('loadingMessage');
+            if (loadingMsg) {
+                loadingMsg.innerHTML = '<p style="color: var(--color-warning);">MediaPipe資源載入失敗，已啟用演示模式</p>';
+            }
+        };
+    </script>
+    
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediaPipe 影片姿勢檢測測試</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .video-container {
+            position: relative;
+            display: inline-block;
+            margin: 10px;
+        }
+        video, canvas {
+            width: 320px;
+            height: 240px;
+            border: 2px solid #007bff;
+            border-radius: 8px;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        .controls {
+            margin: 20px 0;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .debug-info {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>MediaPipe 影片姿勢檢測測試 - 0610.mp4</h1>
+        
+        <div id="status" class="status info">初始化中...</div>
+        
+        <div class="controls">
+            <button onclick="loadVideo()">載入影片</button>
+            <button onclick="startPoseDetection()" id="startBtn" disabled>開始姿勢檢測</button>
+            <button onclick="pauseVideo()">暫停</button>
+            <button onclick="playVideo()">播放</button>
+        </div>
+        
+        <div style="display: flex; flex-wrap: wrap;">
+            <div class="video-container">
+                <video id="inputVideo" controls preload="metadata">
+                    <source src="0610.mp4" type="video/mp4">
+                </video>
+                <canvas id="outputCanvas"></canvas>
+                <div>原始影片 + 姿勢檢測</div>
+            </div>
+        </div>
+        
+        <div id="debug-info" class="debug-info">
+            <strong>除錯資訊：</strong><br>
+            <div id="debug-content">等待初始化...</div>
+        </div>
+    </div>
+
+    <!-- MediaPipe Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils@0.6/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/pose.js" crossorigin="anonymous"></script>
+
+    <script>
+        let pose;
+        let camera;
+        let isProcessing = false;
+        
+        const inputVideo = document.getElementById('inputVideo');
+        const outputCanvas = document.getElementById('outputCanvas');
+        const canvasCtx = outputCanvas.getContext('2d');
+        const status = document.getElementById('status');
+        const debugContent = document.getElementById('debug-content');
+        const startBtn = document.getElementById('startBtn');
+
+        function updateStatus(message, type = 'info') {
+            status.textContent = message;
+            status.className = `status ${type}`;
+            addDebugLog(message);
+        }
+
+        function addDebugLog(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            debugContent.innerHTML += `[${timestamp}] ${message}<br>`;
+            debugContent.scrollTop = debugContent.scrollHeight;
+        }
+
+        function loadVideo() {
+            addDebugLog('載入影片中...');
+            inputVideo.load();
+            
+            inputVideo.addEventListener('loadedmetadata', () => {
+                addDebugLog(`影片載入完成: ${inputVideo.videoWidth}x${inputVideo.videoHeight}, 長度: ${inputVideo.duration}秒`);
+                outputCanvas.width = inputVideo.videoWidth;
+                outputCanvas.height = inputVideo.videoHeight;
+                updateStatus('影片載入完成，可以開始姿勢檢測', 'success');
+                startBtn.disabled = false;
+            });
+            
+            inputVideo.addEventListener('error', (e) => {
+                addDebugLog(`影片載入錯誤: ${e.message}`);
+                updateStatus('影片載入失敗', 'error');
+            });
+        }
+
+        function onResults(results) {
+            if (!isProcessing) return;
+            
+            // 清除畫布
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
+            
+            // 繪製影片畫面
+            canvasCtx.drawImage(results.image, 0, 0, outputCanvas.width, outputCanvas.height);
+            
+            if (results.poseLandmarks) {
+                const landmarks = results.poseLandmarks;
+                addDebugLog(`檢測到姿勢，關鍵點數量: ${landmarks.length}`);
+                
+                // 繪製姿勢連接線
+                if (typeof drawConnectors !== 'undefined' && typeof POSE_CONNECTIONS !== 'undefined') {
+                    drawConnectors(canvasCtx, landmarks, POSE_CONNECTIONS, {color: '#00FF00', lineWidth: 4});
+                    addDebugLog('使用 MediaPipe 繪製連接線');
+                } else {
+                    // 手動繪製簡單的連接線
+                    canvasCtx.strokeStyle = '#00FF00';
+                    canvasCtx.lineWidth = 3;
+                    canvasCtx.beginPath();
+                    
+                    // 繪製身體主要連接
+                    const connections = [
+                        [11, 12], // 左肩到右肩
+                        [11, 23], // 左肩到左髖
+                        [12, 24], // 右肩到右髖
+                        [23, 24], // 左髖到右髖
+                        [11, 13], // 左肩到左肘
+                        [13, 15], // 左肘到左手腕
+                        [12, 14], // 右肩到右肘
+                        [14, 16], // 右肘到右手腕
+                        [23, 25], // 左髖到左膝
+                        [25, 27], // 左膝到左腳踝
+                        [24, 26], // 右髖到右膝
+                        [26, 28]  // 右膝到右腳踝
+                    ];
+                    
+                    for (const connection of connections) {
+                        const start = landmarks[connection[0]];
+                        const end = landmarks[connection[1]];
+                        if (start && end) {
+                            canvasCtx.moveTo(start.x * outputCanvas.width, start.y * outputCanvas.height);
+                            canvasCtx.lineTo(end.x * outputCanvas.width, end.y * outputCanvas.height);
+                        }
+                    }
+                    canvasCtx.stroke();
+                    addDebugLog('使用手動方式繪製連接線');
+                }
+                
+                // 繪製關鍵點
+                if (typeof drawLandmarks !== 'undefined') {
+                    drawLandmarks(canvasCtx, landmarks, {color: '#FF0000', lineWidth: 2});
+                    addDebugLog('使用 MediaPipe 繪製關鍵點');
+                } else {
+                    // 手動繪製關鍵點
+                    canvasCtx.fillStyle = '#FF0000';
+                    for (const landmark of landmarks) {
+                        canvasCtx.beginPath();
+                        canvasCtx.arc(landmark.x * outputCanvas.width, landmark.y * outputCanvas.height, 5, 0, 2 * Math.PI);
+                        canvasCtx.fill();
+                    }
+                    addDebugLog('使用手動方式繪製關鍵點');
+                }
+                
+                // 顯示一些關鍵點的位置資訊
+                const nose = landmarks[0];
+                const leftShoulder = landmarks[11];
+                const rightShoulder = landmarks[12];
+                
+                if (nose && leftShoulder && rightShoulder) {
+                    addDebugLog(`鼻子位置: (${(nose.x * 100).toFixed(1)}%, ${(nose.y * 100).toFixed(1)}%)`);
+                }
+                
+            } else {
+                addDebugLog('未檢測到姿勢');
+            }
+            
+            canvasCtx.restore();
+        }
+
+        async function startPoseDetection() {
+            if (isProcessing) {
+                isProcessing = false;
+                updateStatus('停止姿勢檢測', 'info');
+                startBtn.textContent = '開始姿勢檢測';
+                return;
+            }
+            
+            try {
+                addDebugLog('初始化 MediaPipe Pose...');
+                
+                // 檢查 MediaPipe 是否載入
+                if (typeof Pose === 'undefined') {
+                    throw new Error('MediaPipe Pose 未載入');
+                }
+                
+                addDebugLog('檢查可用的 MediaPipe 組件...');
+                addDebugLog(`Pose: ${typeof Pose !== 'undefined'}`);
+                addDebugLog(`drawConnectors: ${typeof drawConnectors !== 'undefined'}`);
+                addDebugLog(`drawLandmarks: ${typeof drawLandmarks !== 'undefined'}`);
+                addDebugLog(`POSE_CONNECTIONS: ${typeof POSE_CONNECTIONS !== 'undefined'}`);
+                
+                pose = new Pose({
+                    locateFile: (file) => {
+                        return `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/${file}`;
+                    }
+                });
+                
+                pose.setOptions({
+                    modelComplexity: 1,
+                    smoothLandmarks: true,
+                    enableSegmentation: false,
+                    smoothSegmentation: true,
+                    minDetectionConfidence: 0.3,
+                    minTrackingConfidence: 0.3
+                });
+                
+                pose.onResults(onResults);
+                
+                await pose.initialize();
+                addDebugLog('MediaPipe Pose 初始化完成');
+                
+                // 確保影片已載入並且可以播放
+                if (inputVideo.readyState < 2) {
+                    addDebugLog('等待影片載入...');
+                    await new Promise((resolve) => {
+                        inputVideo.addEventListener('loadeddata', resolve, { once: true });
+                    });
+                }
+                
+                isProcessing = true;
+                startBtn.textContent = '停止姿勢檢測';
+                updateStatus('開始姿勢檢測', 'success');
+                
+                // 開始播放影片
+                inputVideo.play();
+                addDebugLog('開始播放影片');
+                
+                // 開始處理影片幀
+                processVideoFrame();
+                
+            } catch (error) {
+                addDebugLog(`初始化錯誤: ${error.message}`);
+                updateStatus(`初始化失敗: ${error.message}`, 'error');
+            }
+        }
+
+        function processVideoFrame() {
+            if (!isProcessing || !pose) return;
+            
+            if (inputVideo.readyState >= 2 && !inputVideo.paused && !inputVideo.ended) {
+                // 送出當前幀到 MediaPipe 進行處理
+                pose.send({image: inputVideo}).then(() => {
+                    // 成功處理幀
+                }).catch((error) => {
+                    addDebugLog(`處理幀時發生錯誤: ${error.message}`);
+                });
+            }
+            
+            // 使用 requestAnimationFrame 來處理下一幀
+            if (isProcessing) {
+                requestAnimationFrame(processVideoFrame);
+            }
+        }
+
+        function pauseVideo() {
+            inputVideo.pause();
+            addDebugLog('影片暫停');
+        }
+
+        function playVideo() {
+            inputVideo.play().then(() => {
+                addDebugLog('影片播放');
+            }).catch((error) => {
+                addDebugLog(`播放失敗: ${error.message}`);
+            });
+        }
+
+        // 初始化
+        window.addEventListener('load', () => {
+            updateStatus('頁面載入完成', 'info');
+            
+            // 檢查 MediaPipe 載入狀態
+            setTimeout(() => {
+                if (typeof Pose !== 'undefined') {
+                    addDebugLog('MediaPipe 載入成功');
+                    updateStatus('MediaPipe 載入成功，請先載入影片', 'success');
+                } else {
+                    addDebugLog('MediaPipe 載入失敗');
+                    updateStatus('MediaPipe 載入失敗', 'error');
+                }
+            }, 2000);
+        });
+    </script>
+</body>
+</html>

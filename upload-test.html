@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>影片上傳功能測試</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin: 20px 0;
+        }
+        .form-label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        .file-info {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 16px;
+        }
+        .btn--primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn--outline {
+            background-color: transparent;
+            color: #007bff;
+            border: 1px solid #007bff;
+        }
+        .btn:disabled {
+            background-color: #6c757d;
+            color: white;
+            cursor: not-allowed;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        .video-container {
+            position: relative;
+            margin: 20px 0;
+        }
+        video {
+            width: 100%;
+            max-width: 640px;
+            height: auto;
+            border: 2px solid #007bff;
+            border-radius: 8px;
+        }
+        .debug-info {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>影片上傳功能測試</h1>
+        
+        <div id="status" class="status info">請選擇影片檔案</div>
+        
+        <div class="form-group">
+            <label for="videoFile" class="form-label">選擇影片檔案</label>
+            <input type="file" id="videoFile" class="form-control" accept="video/mp4,video/webm,video/avi,video/mov,video/ogg,video/*">
+            <div class="file-info">
+                支援格式：MP4, WebM, AVI, MOV, OGG<br>
+                建議檔案大小：小於 100MB
+            </div>
+        </div>
+        
+        <div class="upload-controls">
+            <button id="loadVideo" class="btn btn--primary" disabled>載入影片</button>
+            <button id="clearVideo" class="btn btn--outline" disabled>清除影片</button>
+            <button id="testLocal" class="btn btn--outline">測試本地影片 (0610.mp4)</button>
+        </div>
+        
+        <div class="video-container">
+            <video id="videoElement" controls style="display: none;">
+                您的瀏覽器不支援影片播放。
+            </video>
+        </div>
+        
+        <div id="debug-info" class="debug-info">
+            <strong>除錯資訊：</strong><br>
+            <div id="debug-content">等待操作...</div>
+        </div>
+    </div>
+
+    <script>
+        let uploadedVideoFile = null;
+        
+        const videoFileInput = document.getElementById('videoFile');
+        const loadVideoBtn = document.getElementById('loadVideo');
+        const clearVideoBtn = document.getElementById('clearVideo');
+        const testLocalBtn = document.getElementById('testLocal');
+        const videoElement = document.getElementById('videoElement');
+        const status = document.getElementById('status');
+        const debugContent = document.getElementById('debug-content');
+
+        function updateStatus(message, type = 'info') {
+            status.textContent = message;
+            status.className = `status ${type}`;
+            addDebugLog(message);
+        }
+
+        function addDebugLog(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            debugContent.innerHTML += `[${timestamp}] ${message}<br>`;
+            debugContent.scrollTop = debugContent.scrollHeight;
+        }
+
+        // 處理檔案選擇
+        function handleVideoFileSelect(event) {
+            const file = event.target.files[0];
+            
+            addDebugLog('檔案選擇事件觸發');
+            
+            if (!file) {
+                addDebugLog('沒有選擇檔案');
+                uploadedVideoFile = null;
+                loadVideoBtn.disabled = true;
+                clearVideoBtn.disabled = true;
+                updateStatus('請選擇影片檔案', 'info');
+                return;
+            }
+            
+            addDebugLog(`選擇的檔案: ${file.name}`);
+            addDebugLog(`檔案大小: ${(file.size / 1024 / 1024).toFixed(2)} MB`);
+            addDebugLog(`檔案類型: ${file.type}`);
+            
+            // 檢查檔案類型
+            if (!file.type.startsWith('video/')) {
+                addDebugLog('檔案類型不正確');
+                updateStatus('請選擇有效的影片檔案', 'error');
+                uploadedVideoFile = null;
+                loadVideoBtn.disabled = true;
+                clearVideoBtn.disabled = true;
+                return;
+            }
+            
+            uploadedVideoFile = file;
+            loadVideoBtn.disabled = false;
+            clearVideoBtn.disabled = false;
+            updateStatus(`已選擇檔案: ${file.name}`, 'success');
+        }
+
+        // 載入選擇的影片
+        function loadSelectedVideo() {
+            if (!uploadedVideoFile) {
+                updateStatus('請先選擇影片檔案', 'error');
+                return;
+            }
+            
+            addDebugLog(`開始載入影片: ${uploadedVideoFile.name}`);
+            
+            try {
+                const url = URL.createObjectURL(uploadedVideoFile);
+                addDebugLog(`建立 blob URL: ${url}`);
+                
+                videoElement.src = url;
+                videoElement.style.display = 'block';
+                
+                videoElement.addEventListener('loadedmetadata', () => {
+                    addDebugLog(`影片元資料載入完成`);
+                    addDebugLog(`影片尺寸: ${videoElement.videoWidth}x${videoElement.videoHeight}`);
+                    addDebugLog(`影片長度: ${videoElement.duration} 秒`);
+                    updateStatus('影片載入成功！', 'success');
+                });
+                
+                videoElement.addEventListener('error', (e) => {
+                    addDebugLog(`影片載入錯誤: ${e.message}`);
+                    updateStatus('影片載入失敗', 'error');
+                });
+                
+                videoElement.addEventListener('canplay', () => {
+                    addDebugLog('影片可以開始播放');
+                });
+                
+            } catch (error) {
+                addDebugLog(`載入影片時發生錯誤: ${error.message}`);
+                updateStatus(`載入失敗: ${error.message}`, 'error');
+            }
+        }
+
+        // 清除影片
+        function clearVideo() {
+            addDebugLog('清除影片');
+            
+            if (videoElement.src && videoElement.src.startsWith('blob:')) {
+                URL.revokeObjectURL(videoElement.src);
+                addDebugLog('釋放 blob URL');
+            }
+            
+            videoElement.src = '';
+            videoElement.style.display = 'none';
+            uploadedVideoFile = null;
+            videoFileInput.value = '';
+            loadVideoBtn.disabled = true;
+            clearVideoBtn.disabled = true;
+            updateStatus('已清除影片', 'info');
+        }
+
+        // 測試本地影片
+        function testLocalVideo() {
+            addDebugLog('測試本地影片 0610.mp4');
+            
+            videoElement.src = '0610.mp4';
+            videoElement.style.display = 'block';
+            
+            videoElement.addEventListener('loadedmetadata', () => {
+                addDebugLog(`本地影片元資料載入完成`);
+                addDebugLog(`影片尺寸: ${videoElement.videoWidth}x${videoElement.videoHeight}`);
+                addDebugLog(`影片長度: ${videoElement.duration} 秒`);
+                updateStatus('本地影片載入成功！', 'success');
+            });
+            
+            videoElement.addEventListener('error', (e) => {
+                addDebugLog(`本地影片載入錯誤: ${e.message}`);
+                updateStatus('本地影片載入失敗', 'error');
+            });
+        }
+
+        // 事件監聽器
+        videoFileInput.addEventListener('change', handleVideoFileSelect);
+        loadVideoBtn.addEventListener('click', loadSelectedVideo);
+        clearVideoBtn.addEventListener('click', clearVideo);
+        testLocalBtn.addEventListener('click', testLocalVideo);
+
+        // 初始化
+        window.addEventListener('load', () => {
+            addDebugLog('頁面載入完成');
+            updateStatus('請選擇影片檔案或測試本地影片', 'info');
+        });
+    </script>
+</body>
+</html>

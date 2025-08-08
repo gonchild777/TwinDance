@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>骨架測試</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f0f0f0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        canvas {
+            border: 2px solid #333;
+            background: #000;
+            display: block;
+            margin: 20px auto;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .status {
+            text-align: center;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .info { background: #d1ecf1; color: #0c5460; }
+        .success { background: #d4edda; color: #155724; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>骨架繪製測試</h1>
+        
+        <div class="controls">
+            <button onclick="drawTestSkeleton()">繪製測試骨架</button>
+            <button onclick="animateSkeleton()">動畫骨架</button>
+            <button onclick="clearCanvas()">清除畫布</button>
+        </div>
+        
+        <canvas id="testCanvas" width="640" height="480"></canvas>
+        
+        <div id="status" class="status info">點擊按鈕開始測試骨架繪製功能</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('testCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Test pose data - simplified 33 landmarks
+        const testPose = [
+            { x: 0.5, y: 0.15, visibility: 1 },   // 0 - nose
+            { x: 0.48, y: 0.14, visibility: 1 },  // 1 - left eye inner
+            { x: 0.47, y: 0.14, visibility: 1 },  // 2 - left eye
+            { x: 0.46, y: 0.14, visibility: 1 },  // 3 - left eye outer
+            { x: 0.52, y: 0.14, visibility: 1 },  // 4 - right eye inner
+            { x: 0.53, y: 0.14, visibility: 1 },  // 5 - right eye
+            { x: 0.54, y: 0.14, visibility: 1 },  // 6 - right eye outer
+            { x: 0.44, y: 0.15, visibility: 1 },  // 7 - left ear
+            { x: 0.56, y: 0.15, visibility: 1 },  // 8 - right ear
+            { x: 0.49, y: 0.18, visibility: 1 },  // 9 - mouth left
+            { x: 0.51, y: 0.18, visibility: 1 },  // 10 - mouth right
+            { x: 0.42, y: 0.3, visibility: 1 },   // 11 - left shoulder
+            { x: 0.58, y: 0.3, visibility: 1 },   // 12 - right shoulder
+            { x: 0.35, y: 0.45, visibility: 1 },  // 13 - left elbow
+            { x: 0.65, y: 0.45, visibility: 1 },  // 14 - right elbow
+            { x: 0.28, y: 0.6, visibility: 1 },   // 15 - left wrist
+            { x: 0.72, y: 0.6, visibility: 1 },   // 16 - right wrist
+            { x: 0.26, y: 0.62, visibility: 1 },  // 17 - left pinky
+            { x: 0.74, y: 0.62, visibility: 1 },  // 18 - right pinky
+            { x: 0.27, y: 0.61, visibility: 1 },  // 19 - left index
+            { x: 0.73, y: 0.61, visibility: 1 },  // 20 - right index
+            { x: 0.29, y: 0.61, visibility: 1 },  // 21 - left thumb
+            { x: 0.71, y: 0.61, visibility: 1 },  // 22 - right thumb
+            { x: 0.45, y: 0.6, visibility: 1 },   // 23 - left hip
+            { x: 0.55, y: 0.6, visibility: 1 },   // 24 - right hip
+            { x: 0.43, y: 0.75, visibility: 1 },  // 25 - left knee
+            { x: 0.57, y: 0.75, visibility: 1 },  // 26 - right knee
+            { x: 0.41, y: 0.9, visibility: 1 },   // 27 - left ankle
+            { x: 0.59, y: 0.9, visibility: 1 },   // 28 - right ankle
+            { x: 0.39, y: 0.92, visibility: 1 },  // 29 - left heel
+            { x: 0.61, y: 0.92, visibility: 1 },  // 30 - right heel
+            { x: 0.40, y: 0.93, visibility: 1 },  // 31 - left foot index
+            { x: 0.60, y: 0.93, visibility: 1 }   // 32 - right foot index
+        ];
+        
+        // Pose connections (same as MediaPipe)
+        const connections = [
+            [0, 1], [1, 2], [2, 3], [3, 7], [0, 4], [4, 5], [5, 6], [6, 8],
+            [9, 10], [11, 12], [11, 13], [13, 15], [15, 17], [15, 19], [15, 21],
+            [17, 19], [12, 14], [14, 16], [16, 18], [16, 20], [16, 22], [18, 20],
+            [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [27, 29], [29, 31],
+            [24, 26], [26, 28], [28, 30], [30, 32]
+        ];
+        
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            updateStatus('畫布已清除', 'info');
+        }
+        
+        function drawLandmarks(landmarks) {
+            ctx.fillStyle = '#FF0000';
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2;
+            
+            let drawn = 0;
+            landmarks.forEach((landmark, index) => {
+                if (landmark.visibility > 0.5) {
+                    const x = landmark.x * canvas.width;
+                    const y = landmark.y * canvas.height;
+                    
+                    ctx.beginPath();
+                    ctx.arc(x, y, 5, 0, 2 * Math.PI);
+                    ctx.fill();
+                    ctx.stroke();
+                    drawn++;
+                }
+            });
+            
+            return drawn;
+        }
+        
+        function drawConnections(landmarks) {
+            ctx.strokeStyle = '#00FF00';
+            ctx.lineWidth = 3;
+            
+            let drawn = 0;
+            connections.forEach(([start, end]) => {
+                const startPoint = landmarks[start];
+                const endPoint = landmarks[end];
+                
+                if (startPoint && endPoint && 
+                    startPoint.visibility > 0.5 && endPoint.visibility > 0.5) {
+                    
+                    const startX = startPoint.x * canvas.width;
+                    const startY = startPoint.y * canvas.height;
+                    const endX = endPoint.x * canvas.width;
+                    const endY = endPoint.y * canvas.height;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(startX, startY);
+                    ctx.lineTo(endX, endY);
+                    ctx.stroke();
+                    drawn++;
+                }
+            });
+            
+            return drawn;
+        }
+        
+        function drawTestSkeleton() {
+            clearCanvas();
+            
+            console.log('Drawing test skeleton...');
+            
+            const connectionsDrawn = drawConnections(testPose);
+            const landmarksDrawn = drawLandmarks(testPose);
+            
+            updateStatus(`骨架繪製完成！連線: ${connectionsDrawn}, 關節點: ${landmarksDrawn}`, 'success');
+            
+            console.log(`Drew ${connectionsDrawn} connections and ${landmarksDrawn} landmarks`);
+        }
+        
+        let animationId = null;
+        
+        function animateSkeleton() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+                updateStatus('動畫已停止', 'info');
+                return;
+            }
+            
+            updateStatus('開始動畫...', 'info');
+            let frame = 0;
+            
+            function animate() {
+                clearCanvas();
+                
+                // Create animated pose
+                const animatedPose = testPose.map((point, index) => {
+                    const time = frame * 0.1;
+                    let offsetX = Math.sin(time + index * 0.2) * 0.02;
+                    let offsetY = Math.cos(time + index * 0.15) * 0.015;
+                    
+                    // Special animation for arms
+                    if ([13, 14, 15, 16].includes(index)) {
+                        offsetX += Math.sin(time * 2) * 0.03;
+                        offsetY += Math.cos(time * 1.5) * 0.02;
+                    }
+                    
+                    return {
+                        ...point,
+                        x: Math.max(0.1, Math.min(0.9, point.x + offsetX)),
+                        y: Math.max(0.1, Math.min(0.9, point.y + offsetY))
+                    };
+                });
+                
+                drawConnections(animatedPose);
+                drawLandmarks(animatedPose);
+                
+                frame++;
+                animationId = requestAnimationFrame(animate);
+            }
+            
+            animate();
+        }
+        
+        function updateStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+        
+        // Auto-draw skeleton on load
+        window.addEventListener('load', () => {
+            updateStatus('頁面載入完成，準備測試骨架繪製', 'info');
+            setTimeout(drawTestSkeleton, 1000);
+        });
+    </script>
+</body>
+</html>
